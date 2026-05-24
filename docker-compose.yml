@@ -1,0 +1,68 @@
+version: "3.9"
+
+services:
+
+  # ── Microservice de détection ─────────────────────────────
+  anomaly-service:
+    build: .
+    container_name: anomaly-service
+    restart: unless-stopped
+    env_file: .env
+    volumes:
+      - ./data:/service/data          # CSV d'entraînement
+      - ./models:/service/models      # modèles persistants
+    depends_on:
+      - kafka
+    networks:
+      - waveon
+
+  # ── Zookeeper (requis par Kafka) ──────────────────────────
+  zookeeper:
+    image: confluentinc/cp-zookeeper:7.5.0
+    container_name: zookeeper
+    environment:
+      ZOOKEEPER_CLIENT_PORT: 2181
+      ZOOKEEPER_TICK_TIME: 2000
+    networks:
+      - waveon
+
+  # ── Kafka ─────────────────────────────────────────────────
+  kafka:
+    image: confluentinc/cp-kafka:7.5.0
+    container_name: kafka
+    depends_on:
+      - zookeeper
+    ports:
+      - "9092:9092"
+    environment:
+      KAFKA_BROKER_ID: 1
+      KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
+    networks:
+      - waveon
+
+networks:
+  waveon:
+    driver: bridge
+
+# Note : PostgreSQL n'est PAS inclus ici car vous utilisez
+# un serveur existant (localhost:5433 dans le .env).
+# Si vous voulez le conteneuriser aussi, ajoutez :
+#
+#  postgres:
+#    image: postgres:15
+#    environment:
+#      POSTGRES_DB: buildingdb
+#      POSTGRES_USER: postgres
+#      POSTGRES_PASSWORD: rima123
+#    ports:
+#      - "5433:5432"
+#    volumes:
+#      - pgdata:/var/lib/postgresql/data
+#    networks:
+#      - waveon
+#
+# volumes:
+#   pgdata:
